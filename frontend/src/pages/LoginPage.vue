@@ -27,6 +27,7 @@ async function handleSubmit() {
     errorMsg.value = ({
       30103: '该账号已被停用，请联系系统管理员',
       30104: '用户名或密码错误',
+      10001: error.message,
     })[error.code] || '服务异常，请稍后重试'
   } finally {
     submitting.value = false

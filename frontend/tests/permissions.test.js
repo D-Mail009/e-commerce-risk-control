@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { menus, guard, getDefaultPathByRole } from '../src/router/permissions.js'
+import { menus, ruleEdit, guard, getDefaultPathByRole } from '../src/router/permissions.js'
 
 for (const [role, home, visible] of [
   ['reviewer', '/workbench', ['/dashboard', '/workbench', '/simulation']],
@@ -10,7 +10,13 @@ for (const [role, home, visible] of [
   test(role + ' 默认首页、菜单与直接访问', async () => {
     const auth = { role, isLoggedIn: true, user: { role } }
     assert.equal(getDefaultPathByRole(role), home)
-    for (const path of ['/', '/login']) assert.equal(await guard({ path, meta: {} }, auth), home)
+    for (const path of ['/', '/login', '/LOGIN/']) {
+      const name = path === '/' ? 'Root' : 'Login'
+      assert.equal(await guard({ path, name, meta: {} }, auth), home)
+    }
+    for (const path of ['/strategy/rule/edit', '/strategy/rule/edit/R-1']) {
+      assert.equal(await guard({ path, meta: ruleEdit }, auth), role === 'strategist' ? true : '/403')
+    }
     assert.deepEqual(menus.filter(m => m.roles.includes(role)).map(m => m.path), visible)
     for (const menu of menus) {
       const result = await guard({ path: menu.path, meta: menu }, auth)

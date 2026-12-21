@@ -1,13 +1,17 @@
 import logging
 import re
+import traceback
 from datetime import datetime
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
+from pymysql import OperationalError
 
 from core import response
 from core.exceptions import BizError, ERROR_MESSAGES, http_status_for_code
 from main import create_app
+import main
 
 
 def test_common_format():
@@ -57,3 +61,35 @@ def test_errors_and_logs(caplog):
         assert res.status_code == 404 and res.json()["code"] == 30301
         assert re.fullmatch(r"req_\d{14}_[a-f0-9]{6}", res.json()["request_id"])
         assert res.headers["X-Request-Id"] == res.json()["request_id"]
+
+
+def test_lifespan_logging(monkeypatch, caplog):
+    access = logging.getLogger("uvicorn.access")
+    previous = access.disabled
+    close = Mock()
+    monkeypatch.setattr(main, "validate_startup_config", Mock())
+    monkeypatch.setattr(main, "init_pool", Mock())
+    monkeypatch.setattr(main, "close_pool", close)
+    with TestClient(create_app()) as client:
+        assert access.disabled
+        result = client.post("/api/auth/login?password=hidden-query",
+                             json={"password": "hidden-secret"})
+        assert result.status_code == 200 and result.json()["code"] == 10001
+        assert "用户名" in result.json()["message"]
+        logs = " ".join(r.message for r in caplog.records if r.name == "risk")
+        assert "hidden" not in logs
+        for field in ("stage=login", "elapsed_ms=", "status=200", "code=10001",
+                      result.json()["request_id"]):
+            assert field in logs
+    assert access.disabled == previous
+    close.assert_called_once()
+
+
+def test_database_startup_failure_is_sanitized(monkeypatch, caplog):
+    monkeypatch.setattr(main, "validate_startup_config", Mock())
+    monkeypatch.setattr(main, "init_pool", Mock(side_effect=OperationalError("private-dsn")))
+    with pytest.raises(RuntimeError, match="连接池初始化失败") as caught:
+        with TestClient(create_app()):
+            pytest.fail("启动失败时不应接受请求")
+    assert "private-dsn" not in caplog.text + "".join(traceback.format_exception(caught.value))
+    assert "code=50002" in caplog.text

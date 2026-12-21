@@ -1,18 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/authStore.js'
-import { menus, guard } from './permissions.js'
+import { menus, ruleEdit, guard } from './permissions.js'
 
 export { getDefaultPathByRole } from './permissions.js'
 
 const pages = import.meta.glob('../pages/*Page.vue')
-const children = menus.map(({ path, name, title, roles }) => ({
+const children = [...menus, ruleEdit].map(({ path, name, title, roles }) => ({
   path, name, component: pages[`../pages/${name}Page.vue`],
   meta: { title, requiresAuth: true, roles },
 }))
-children.push({
-  path: '/strategy/rule/edit/:ruleCode?', name: 'RuleEdit', component: pages['../pages/RuleEditPage.vue'],
-  meta: { title: '规则编辑', requiresAuth: true, roles: ['strategist'] },
-})
 
 export const router = createRouter({
   history: createWebHistory(),

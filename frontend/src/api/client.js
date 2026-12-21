@@ -25,13 +25,13 @@ function rejectResponse(response) {
   const body = response?.data
   const error = new ApiError(
     body?.code, body?.message || '服务异常，请稍后重试', body?.data,
-    response?.headers['x-request-id'] || body?.request_id,
+    response?.headers?.['x-request-id'] || body?.request_id,
   )
   const auth = useAuthStore()
   const current = router.currentRoute.value
   if (response?.status === 401) {
     auth.clearSession()
-    if (current.name && current.path !== '/login') router.replace('/login')
+    if (current.name && current.name !== 'Login') router.replace('/login')
   } else if (response?.status === 403) {
     router.replace('/403')
   }

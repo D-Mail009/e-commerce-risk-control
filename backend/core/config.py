@@ -49,7 +49,8 @@ def validate_startup_config() -> None:
         raise RuntimeError("环境变量 DB_USER 缺失，请先设置数据库用户名")
     if not 1 <= DB_PORT <= 65535:
         raise RuntimeError("DB_PORT 必须在 1 到 65535 之间")
-    if not 0 <= POOL_MIN_CACHED <= POOL_MAX_CONNECTIONS or POOL_MAX_CONNECTIONS < 1 or POOL_MAX_USAGE < 1:
+    if (not 0 <= POOL_MIN_CACHED <= POOL_MAX_CONNECTIONS
+            or POOL_MAX_CONNECTIONS < 1 or POOL_MAX_USAGE < 1):
         raise RuntimeError("连接池容量、缓存或使用次数配置非法")
     if DB_READ_TIMEOUT_SECONDS < 1 or DECISION_BUDGET_MS < 500 or JWT_EXPIRE_SECONDS < 60:
         raise RuntimeError("数据库读超时、判定预算或令牌有效期配置非法")

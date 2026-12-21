@@ -125,8 +125,12 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_error(request: Request, exc: RequestValidationError):
         # 只使用模型字段名，不序列化 input、ctx 或客户端传来的任意键名。
         location = exc.errors()[0]["loc"]
-        field = next((v for v in location if v in ("username", "password")), None)
-        label = {"username": "用户名", "password": "密码"}.get(field, "参数")
+        field = location[-1] if location else None
+        if field in ("score", "conditions", "review_threshold", "reject_threshold") and exc.errors()[0]["type"] != "missing":
+            return error_response(request, BizError(10003))
+        label = {"username": "用户名", "password": "密码", "file": "文件",
+                 "change_reason": "变更原因", "verify_method": "验证方式",
+                 "version": "版本号", "reason": "原因"}.get(field, "参数")
         return error_response(request, BizError(10001, label + "缺失或格式非法"))
 
     @app.exception_handler(StarletteHTTPException)

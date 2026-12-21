@@ -1,7 +1,9 @@
 import secrets
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from typing import Any
+from typing import Any, Generic, TypeVar
+
+from pydantic import BaseModel
 
 from core.exceptions import BizError
 
@@ -9,6 +11,14 @@ BJ_TZ = timezone(timedelta(hours=8))
 UTC_TZ = timezone.utc
 DATETIME_FMT = "%Y-%m-%d %H:%M:%S"
 DATE_FMT = "%Y-%m-%d"
+DataT = TypeVar("DataT")
+
+
+class SuccessResponse(BaseModel, Generic[DataT]):
+    code: int
+    message: str
+    data: DataT
+    request_id: str
 
 
 def generate_request_id() -> str:

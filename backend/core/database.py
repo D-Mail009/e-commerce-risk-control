@@ -7,6 +7,7 @@ import pymysql
 from dbutils.pooled_db import PooledDB
 
 from core import config
+from core.exceptions import BizError
 
 _pool: PooledDB | None = None
 _pool_lock = Lock()
@@ -23,6 +24,7 @@ def _create_raw_conn() -> pymysql.connections.Connection:
     try:
         with conn.cursor() as cursor:
             cursor.execute("SET time_zone = '+00:00'")
+            cursor.execute("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         return conn
     except BaseException:
         conn.close()
@@ -60,6 +62,28 @@ def get_connection() -> Any:
 
 
 @contextmanager
+def read_connection() -> Iterator[Any]:
+    try:
+        conn = get_connection()
+        try:
+            yield conn
+        finally:
+            conn.close()
+    except pymysql.MySQLError:
+        raise BizError(50002) from None
+
+
+@contextmanager
+def write_transaction() -> Iterator[Any]:
+    # 唯一键等业务冲突在业务层内部先处理，剩余数据库异常统一转译。
+    try:
+        with transaction() as conn:
+            yield conn
+    except pymysql.MySQLError:
+        raise BizError(50002) from None
+
+
+@contextmanager
 def transaction() -> Iterator[Any]:
     if getattr(_tx_state, "in_tx", False):
         raise RuntimeError("禁止嵌套事务")
@@ -69,8 +93,12 @@ def transaction() -> Iterator[Any]:
         conn.begin()
         yield conn
         conn.commit()
-    except BaseException:
-        conn.rollback()
+    except BaseException as original:
+        try:
+            conn.rollback()
+        except pymysql.MySQLError:
+            # 断线时 rollback 也可能失败，保留最初的业务或数据库异常。
+            original.add_note("数据库回滚失败")
         raise
     finally:
         _tx_state.in_tx = False

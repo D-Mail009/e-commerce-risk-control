@@ -12,7 +12,9 @@ const isCollapse = ref(false)
 const loggingOut = ref(false)
 
 watch(() => route.path, path => {
-  if (path === '/workbench' && window.innerWidth < 1440) isCollapse.value = true
+  if (path === '/workbench' && window.innerWidth >= 1280 && window.innerWidth < 1440) {
+    isCollapse.value = true
+  }
 }, { immediate: true })
 
 async function handleLogout() {

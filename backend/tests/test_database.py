@@ -52,3 +52,42 @@ def test_rollback_and_release(monkeypatch, stage):
             borrowed.write()
     assert conn.method_calls[-2:] == [call.rollback(), call.close()]
     assert not db._tx_state.in_tx
+
+
+def test_rollback_disconnect_preserves_cause(monkeypatch):
+    conn = Mock()
+    conn.rollback.side_effect = db.pymysql.OperationalError(2013, "connection lost")
+    monkeypatch.setattr(db, "get_connection", lambda: conn)
+    with pytest.raises(ValueError, match="original") as caught:
+        with db.transaction():
+            raise ValueError("original")
+    assert caught.value.__notes__ == ["数据库回滚失败"]
+    conn.close.assert_called_once()
+    assert not db._tx_state.in_tx
+
+
+def test_pool_lifecycle_and_options(monkeypatch):
+    factory = Mock()
+    monkeypatch.setattr(db, "PooledDB", factory)
+    monkeypatch.setattr(db, "_pool", None)
+    db.init_pool()
+    db.init_pool()
+    assert db.get_connection() is factory.return_value.connection.return_value
+    factory.assert_called_once_with(
+        creator=db._create_raw_conn, maxconnections=config.POOL_MAX_CONNECTIONS,
+        mincached=config.POOL_MIN_CACHED, maxcached=config.POOL_MAX_CONNECTIONS,
+        maxusage=config.POOL_MAX_USAGE, blocking=True, ping=1,
+    )
+    db.close_pool()
+    db.close_pool()
+    factory.return_value.close.assert_called_once()
+    assert db._pool is None
+
+
+def test_connection_init_failure_closes_socket(monkeypatch):
+    raw = Mock()
+    raw.cursor.side_effect = db.pymysql.OperationalError()
+    monkeypatch.setattr(db.pymysql, "connect", Mock(return_value=raw))
+    with pytest.raises(db.pymysql.OperationalError):
+        db._create_raw_conn()
+    raw.close.assert_called_once()

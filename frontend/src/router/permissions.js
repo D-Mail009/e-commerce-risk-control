@@ -17,12 +17,17 @@ export function getDefaultPathByRole(role) {
   return '/403'
 }
 
+export const ruleEdit = {
+  path: '/strategy/rule/edit/:ruleCode?', name: 'RuleEdit', title: '规则编辑', roles: ['strategist'],
+}
+
 export async function guard(to, auth) {
   if (auth.isLoggedIn && !auth.user) await auth.fetchMe()
   if (!auth.isLoggedIn) {
     return to.meta.requiresAuth ? { path: '/login', query: { redirect: to.fullPath } } : true
   }
   if (to.meta.roles && !to.meta.roles.includes(auth.role)) return '/403'
-  if (to.path === '/' || to.path === '/login') return getDefaultPathByRole(auth.role)
+  // Vue Router 同时匹配 /login、/login/ 和大小写变体。
+  if (to.name === 'Root' || to.name === 'Login') return getDefaultPathByRole(auth.role)
   return true
 }
