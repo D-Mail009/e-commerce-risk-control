@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 1280px;
+  color: var(--el-text-color-primary);
+  background: #f5f7fa;
+  font: 14px/22px "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+}
+
+h1, h2, p { margin: 0; }
+h1 { font-size: 18px; line-height: 26px; font-weight: 600; }
+.el-card { --el-card-border-radius: 8px; --el-card-padding: 16px; }
+.el-card.is-always-shadow { box-shadow: 0 2px 12px 0 rgba(0, 0, 0, .04); }
+.center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; }

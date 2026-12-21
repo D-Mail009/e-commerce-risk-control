@@ -1,0 +1,1 @@
+ROLES = ("reviewer", "strategist", "admin")
