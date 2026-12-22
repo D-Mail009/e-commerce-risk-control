@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一张优惠券如何通过风控 · 电商风险控制系统</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#152f48;background:#eef3f6;font-size:15px;line-height:1.6;--ink:#152f48;--dim:#496079;--blue:#1f5ca3;--line:#9cb2c7}
+body,h1,h2,h3,p{margin:0}main{margin:auto;max-width:1250px;padding:30px 32px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{margin-bottom:22px}h1{font-size:29px;letter-spacing:.02em}h2{font-size:18px}h3{font-size:16px}
+small,.note,footer{font-size:13px;color:var(--dim)}.kicker{color:#255983;font-weight:bold;font-size:13px;letter-spacing:.1em}
+.panel,aside{background:white;border:1px solid #d7e2ec;border-radius:17px;padding:20px 22px}
+.grid{display:grid;grid-template-columns:1.65fr 1fr;gap:18px}
+button{font:inherit;cursor:pointer;background:white;border:1px solid #bdcfe1;border-radius:8px;padding:7px 14px;color:var(--ink)}
+button:focus-visible,button:hover{outline:2px solid var(--blue);outline-offset:2px}
+.step{text-align:center;padding:9px 12px;border-radius:10px;background:#f2f6fa;max-width:83%;margin:auto;position:relative}
+.step em{font-style:normal;font-weight:700;font-size:12px;color:#356389;margin-right:8px}
+.step p,.lane p{font-size:14px;color:#40566d}
+.arrow{height:24px;display:grid;justify-items:center}
+.arrow:before{content:"";height:17px;width:2px;background:var(--line)}
+.arrow:after,.branch i:after{content:"";border:6px solid transparent;border-bottom:0;border-top:7px solid var(--line)}
+.logic{background:#e8f1ff;border:1px solid #c0d5ef}
+.logic h3{color:#174e89}.logic b{color:var(--blue)}
+.branch,.lanes{display:grid;grid-template-columns:repeat(3,1fr)}
+.branch{height:37px;position:relative}
+.branch:before{content:"";position:absolute;inset:15px 16.667% auto;border-top:2px solid var(--line)}
+.branch i{display:grid;justify-items:center;align-content:end;z-index:1}
+.branch i:before{content:"";background:var(--line);height:15px;width:2px}
+.branch i:nth-child(2):before{height:30px}
+.lanes{gap:10px}.lane{border-radius:11px;text-align:center;border:2px solid transparent;padding:10px 5px;background:var(--pale);color:var(--tone)}
+.pass{--tone:#046c58;--pale:#e8f7f1}.review{--tone:#945000;--pale:#fff4dc}.reject{--tone:#ac3345;--pale:#fcecef}
+.lane strong{font-size:19px}.lane small{color:inherit;display:block;font-weight:600}
+.lane p{margin-top:7px}.lane.active{border-color:var(--tone)}
+.branch i.active:before{background:var(--tone)}.branch i.active:after{border-top-color:var(--tone)}
+.sep{border-top:1px solid #d9e3ed;padding-top:12px;margin-top:14px}
+.panel .note b{color:#193a59} .head{margin-bottom:13px}
+.choices{display:grid;gap:6px;margin:10px 0 13px}
+.pick,.labels{display:grid;align-items:center;grid-template-columns:1.35fr 1fr 1fr 1.2fr;gap:4px;text-align:center}
+.labels{font-size:12px;color:var(--dim)}
+.pick{font-size:14px;border:1px solid #dae4ed;border-radius:8px;padding:8px 0;font-variant-numeric:tabular-nums}
+.pick b{color:var(--tone)}.pick[aria-pressed=true]{border-color:var(--tone);background:var(--pale);box-shadow:inset 4px 0 var(--tone)}
+#evidence{background:#f4f7fa;padding:14px;border-radius:12px}
+#evidence p{font-size:14px}.rule{display:flex;justify-content:space-between;align-items:center;gap:5px;margin-top:10px;font-size:14px}
+.rule b{color:#1e5d97}.rule.off,.rule.off b{color:#6b7c90}.rule.off b{font-weight:normal}
+.total{margin:12px 0 4px;border-top:1px solid #d5e0ed;padding-top:8px;color:var(--tone);font-weight:bold}
+.total span{font-size:22px} #why{min-height:48px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:16px 22px;background:#153650;color:#f4f8fd;border-radius:14px;margin:18px 0 12px}
+.bottom h3{color:#a9dbfa;margin-bottom:3px}.bottom p{font-size:14px}
+footer{flex-wrap:wrap;gap:4px}aside .note{margin-top:5px}
+@media(max-width:960px){main{padding:16px}.grid,.bottom{grid-template-columns:1fr}h1{font-size:23px}.panel,aside{padding:16px}.step{max-width:100%}#print{display:none}}
+@media(max-width:530px){.lanes{gap:4px}.lane p{font-size:12px}.lane strong{font-size:16px}.lane small{font-size:11px}.lane{padding:7px 2px}.panel,aside{padding:12px}main{padding:10px}.kicker,.note,footer{font-size:12px}.row{gap:4px;flex-wrap:wrap}}
+@page{size:A4 landscape;margin:7mm}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0}#print,.interactive{display:none}.grid{grid-template-columns:1.65fr 1fr;gap:12px}header{margin-bottom:10px}.panel,aside{padding:12px 15px}.step{padding:6px;max-width:92%}.bottom{grid-template-columns:1fr 1fr;padding:10px 16px;margin:10px 0 5px}.pick{padding:5px 0}.head{margin-bottom:8px}.sep{margin-top:10px;padding-top:9px}.rule{margin-top:6px}#evidence{padding:10px 13px}h1{font-size:25px}.lane p{font-size:13px}.lane{padding:7px 4px}.bottom p{font-size:13px}footer{font-size:12px}}
+@media print{body{zoom:.89}}
+</style>
+<main>
+<header>
+ <div><div class="kicker">电商风险控制系统　/　PRD V1.6　·　场景一</div>
+ <h1>一张优惠券如何通过风控？</h1></div>
+ <button id="print" type="button" onclick="window.print()">打印当前示例</button>
+</header>
+<div class="grid">
+<section class="panel">
+ <div class="row head"><h2>从请求到处置</h2><small>默认人审阈值 60　·　拦截阈值 80</small></div>
+ <div class="step"><h3><em>01</em>商城发来领券请求</h3><p>核对权限和参数，用事件编号识别重试，保存原始事件与单据。</p></div>
+ <div class="arrow"></div>
+ <div class="step"><h3><em>02</em>系统计算 14 项特征</h3><p>例如账号注册时长、设备注册人数、领券频次。统计包含本次行为。</p></div>
+ <div class="arrow"></div>
+ <div class="step logic"><h3><em>03</em>先查名单，再按需评分</h3>
+  <p>黑名单直接拦截。未命中黑名单时，白名单直接放行。</p>
+  <p>其余事件累加规则分，命中灰名单额外加 30 分，总分最高 100。</p>
+ </div>
+ <div class="branch" aria-hidden="true"><i class="pass"></i><i class="review"></i><i class="reject"></i></div>
+ <div class="lanes">
+  <section class="lane pass"><strong>放行</strong><small>低于 60 分</small><p>优惠券可用<br>不创建案件</p></section>
+  <section class="lane review"><strong>人审</strong><small>60 至 79 分</small><p>优惠券暂时冻结<br>新建或合并人审案</p></section>
+  <section class="lane reject"><strong>拦截</strong><small>80 分及以上</small><p>优惠券作废<br>每笔独立建案，已处置</p></section>
+ </div>
+ <div class="note sep"><b>人审怎么处理？</b>　查看证据和图谱不占锁。认领后可放行、拦截，或拦截并拉黑所选主体。</div>
+ <div class="note" style="margin-top:6px"><b>自动拦截错了怎么办？</b>　归档前可重开，由另一位审核员复核。改判放行后逐项检查能否恢复，黑名单默认保留。</div>
+</section>
+<aside>
+ <h2>同一设备，四个账号领券</h2>
+ <p class="note">均为新账号，使用代理 IP，未命中名单。<span class="interactive">点选任一行看判定过程。</span></p>
+ <div class="choices" role="group" aria-label="四次领券事件">
+ <div class="labels"><span>发生时间</span><span>注册人数</span><span>领券次数</span><span>判定</span></div>
+ <button class="pick pass" type="button"><span>10:00:05</span><span>1</span><span>1</span><b>30 放行</b></button>
+ <button class="pick review" type="button"><span>10:01:12</span><span>3</span><span>2</span><b>65 人审</b></button>
+ <button class="pick reject" type="button"><span>10:02:30</span><span>4</span><span>3</span><b>100 拦截</b></button>
+ <button class="pick reject" type="button"><span>10:03:40</span><span>6</span><span>4</span><b>100 拦截</b></button>
+ </div>
+ <div id="evidence" aria-live="polite">
+  <h3 id="who"></h3>
+  <div class="rule">注册不足 24 小时且使用代理 IP<b></b></div>
+  <div class="rule">同设备 24 小时注册至少 3 人<b></b></div>
+  <div class="rule">同设备 1 小时领券至少 3 次<b></b></div>
+  <div class="row total"><span id="sum"></span><strong id="outcome"></strong></div>
+  <p id="why"></p>
+ </div>
+ <p class="note sep"><b>为什么第二笔可以事后查清？</b>　系统保留当时的特征、名单命中、规则版本和阈值。即使后来修改规则，原判依据仍可查看。</p>
+</aside>
+</div>
+<div class="bottom">
+ <div><h3>哪些人审事件可以合并？</h3><p>同用户、同事件类型，距首笔不足一小时，且原人审案仍待审或审核中。本例账号不同，无法因共用设备而合并。</p></div>
+ <div><h3>判定超时或异常怎么办？</h3><p>正常判定回滚后单独兜底。登录、领券、下单降级放行并标记；支付和售后转人工审核。系统保留故障原因。</p></div>
+</div>
+<footer><span>依据 PRD 第 8、10 章和初始规则　·　离线示意，未连接业务数据库</span><span>所有案例均为模拟数据</span></footer>
+</main>
+<script>
+const picks = document.querySelectorAll('.pick')
+const explanations = [
+  '设备只注册了 1 人，这是第一次领券。只有网络规则命中，优惠券正常可用。',
+  '注册人数已达 3 人，但只领了 2 次。券先冻结，等待审核员判断是否属于团伙刷券。',
+  '本次也计入窗口，领券次数刚好达到 3 次。系统立即拦截，案件无需排队。',
+  '三条规则仍然命中。每次自动拦截都单独建案，这一笔有自己的案件编号。'
+]
+function select(index) {
+  const cells = picks[index].children
+  const hits = [30, Number(cells[1].textContent)>=3 ? 35 : 0, Number(cells[2].textContent)>=3 ? 35 : 0]
+  const score = hits.reduce((a,b)=>a+b,0)
+  const state = score<60 ? 'pass' : score<80 ? 'review' : 'reject'
+  document.querySelectorAll('.lane,.branch i').forEach(el=>el.classList.toggle('active',el.classList.contains(state)))
+  picks.forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)))
+  document.querySelectorAll('.rule').forEach((el,i)=>{
+    el.classList.toggle('off',!hits[i])
+    el.querySelector('b').textContent=hits[i] ? '+'+hits[i] : '未命中'
+  })
+  document.querySelector('#who').textContent='第 '+(index+1)+' 笔　·　账号 U00'+(index+1)
+  document.querySelector('.total').className='row total '+state
+  document.querySelector('#sum').textContent=(score===30 ? '' : hits.filter(Boolean).join(' + ')+' = ')+score+' 分'
+  document.querySelector('#outcome').textContent={pass:'放行',review:'人审',reject:'拦截'}[state]
+  document.querySelector('#why').textContent=explanations[index]
+}
+picks.forEach((button,i)=>button.addEventListener('click',()=>select(i)))
+select(1)
+</script>
+</html>
