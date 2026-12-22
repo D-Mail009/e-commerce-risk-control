@@ -1,0 +1,181 @@
+{
+  "week_start": "2026-12-21",
+  "cases": [
+    {
+      "case_no": "CASE2026122209265686b",
+      "source": "system_review",
+      "created_at": "2026-12-22 09:26:56",
+      "status": "archived"
+    },
+    {
+      "case_no": "CASE20261222092656ceb",
+      "source": "system_auto_reject",
+      "created_at": "2026-12-22 09:26:56",
+      "status": "resolved"
+    },
+    {
+      "case_no": "CASE20261222092656b6b",
+      "source": "system_auto_reject",
+      "created_at": "2026-12-22 09:26:56",
+      "status": "resolved"
+    },
+    {
+      "case_no": "CASE20261222092656b37",
+      "source": "system_auto_reject",
+      "created_at": "2026-12-22 09:26:56",
+      "status": "resolved"
+    }
+  ],
+  "expected": [
+    {
+      "request_id": "ops-0000-manual_dispose",
+      "action_type": "manual_dispose"
+    },
+    {
+      "request_id": "ops-0001-archive",
+      "action_type": "archive"
+    },
+    {
+      "request_id": "ops-0002-reopen",
+      "action_type": "reopen"
+    },
+    {
+      "request_id": "ops-0003-reverse",
+      "action_type": "reverse"
+    },
+    {
+      "request_id": "ops-0003-reverse",
+      "action_type": "biz_recover"
+    },
+    {
+      "request_id": "ops-0005-blacklist_remove",
+      "action_type": "blacklist_remove"
+    },
+    {
+      "request_id": "ops-0006-rule_change",
+      "action_type": "rule_change"
+    },
+    {
+      "request_id": "ops-0007-threshold_change",
+      "action_type": "threshold_change"
+    },
+    {
+      "request_id": "ops-0008-list_import",
+      "action_type": "list_import"
+    }
+  ],
+  "audits": [
+    {
+      "action_type": "reopen",
+      "request_id": "ops-0002-reopen",
+      "chain_seq": 3
+    },
+    {
+      "action_type": "reverse",
+      "request_id": "ops-0003-reverse",
+      "chain_seq": 4
+    },
+    {
+      "action_type": "biz_recover",
+      "request_id": "ops-0003-reverse",
+      "chain_seq": 5
+    },
+    {
+      "action_type": "blacklist_remove",
+      "request_id": "ops-0005-blacklist_remove",
+      "chain_seq": 6
+    },
+    {
+      "action_type": "archive",
+      "request_id": "ops-0001-archive",
+      "chain_seq": 2
+    },
+    {
+      "action_type": "rule_change",
+      "request_id": "ops-0006-rule_change",
+      "chain_seq": 7,
+      "before": {
+        "score": 30,
+        "enabled": true,
+        "rule_id": 1,
+        "version": 1,
+        "rule_code": "R-NET-001",
+        "rule_name": "新账号使用代理或机房网络",
+        "conditions": {
+          "groups": [
+            {
+              "logic": "AND",
+              "conditions": [
+                {
+                  "op": "<",
+                  "value": 24,
+                  "feature": "user_reg_age_hours"
+                },
+                {
+                  "op": "==",
+                  "value": true,
+                  "feature": "is_proxy_or_idc_ip"
+                }
+              ]
+            }
+          ]
+        },
+        "created_at": "2026-12-01 08:00:00",
+        "created_by": 3,
+        "event_type": "all",
+        "updated_at": "2026-12-01 08:00:00",
+        "updated_by": 3
+      },
+      "after": {
+        "score": 32,
+        "enabled": true,
+        "rule_id": 1,
+        "version": 2,
+        "rule_code": "R-NET-001",
+        "rule_name": "新账号使用代理或机房网络",
+        "conditions": {
+          "groups": [
+            {
+              "logic": "AND",
+              "conditions": [
+                {
+                  "op": "<",
+                  "value": 24,
+                  "feature": "user_reg_age_hours"
+                },
+                {
+                  "op": "==",
+                  "value": true,
+                  "feature": "is_proxy_or_idc_ip"
+                }
+              ]
+            }
+          ]
+        },
+        "created_at": "2026-12-01 08:00:00",
+        "created_by": 3,
+        "event_type": "all",
+        "updated_at": "2026-12-22 09:26:56",
+        "updated_by": 3,
+        "change_type": "edit",
+        "change_reason": "隔离核验策略变更",
+        "verify_method": "simulation"
+      }
+    },
+    {
+      "action_type": "threshold_change",
+      "request_id": "ops-0007-threshold_change",
+      "chain_seq": 8
+    },
+    {
+      "action_type": "manual_dispose",
+      "request_id": "ops-0000-manual_dispose",
+      "chain_seq": 1
+    },
+    {
+      "action_type": "list_import",
+      "request_id": "ops-0008-list_import",
+      "chain_seq": 9
+    }
+  ]
+}

@@ -39,6 +39,20 @@ export async function checkLogin(frame, password, report) {
     await waitFor(() => ticket('待审'), 'queue')
     ticket('待审').click()
     await waitFor(() => find('.evidence')?.innerText.includes('1800.00') && find('.network canvas'), 'evidence')
+    const canvas = find('.network canvas')
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+    // 取蓝色中心账号节点内部一点，避免依赖视口和设备像素比。
+    const pos = pixels.findIndex((v, i) => i % 4 === 0 && v === 64 && pixels[i+1] === 158 && pixels[i+2] === 255) / 4
+    if (pos < 0) throw Error('中心节点未绘制')
+    const box = canvas.getBoundingClientRect()
+    const coords = { bubbles: true, clientX: box.left + (pos % canvas.width) * box.width / canvas.width,
+      clientY: box.top + Math.floor(pos / canvas.width) * box.height / canvas.height + 10 }
+    for (const name of ['mousemove', 'mousedown', 'mouseup', 'click']) {
+      canvas.dispatchEvent(new frame.contentWindow.MouseEvent(name, coords))
+    }
+    await waitFor(() => ['账号', '-R4', '涉事用户', '关联事件'].every(s =>
+      find('.network .popover')?.innerText.includes(s)), 'graph-detail')
+    find('.network .popover button').click()
     if (!find('.actions').innerText.includes('开始审核')) throw Error('打开详情意外占锁')
     find('.evidence .el-table__row').click()
     await waitFor(() => find('.evidence')?.innerText.includes('2500.00'), 'switch')
@@ -119,6 +133,8 @@ export async function checkLogin(frame, password, report) {
     await waitFor(() => find('.feature b') && !find('.feature .el-input-number'), 'snapshot')
     click('运行仿真检测')
     await waitFor(() => find('.simulation-result')?.innerText.includes('适用生效规则'), 'six-steps')
+    if (doc().querySelectorAll('.simulation-result summary').length !== 6 ||
+        doc().querySelectorAll('.simulation-result .el-descriptions__label').length !== 14) throw Error('仿真链路不完整')
   }
 
   async function strategy() {
@@ -126,6 +142,15 @@ export async function checkLogin(frame, password, report) {
     await waitFor(() => find('.thresholds') && find('#pane-rules .el-table__row'), 'rules')
     click('编辑阈值')
     await waitFor(() => find('.el-dialog textarea')?.offsetWidth, 'threshold-dialog')
+    const review = find('.el-dialog .el-input-number input')
+    function setReview(value) {
+      review.value = value
+      for (const evt of ['input', 'change']) review.dispatchEvent(new Event(evt, { bubbles: true }))
+    }
+    setReview('85')
+    click('确认变更')
+    await waitFor(() => doc().body.innerText.includes('阈值须满足'), 'threshold-invalid')
+    setReview('60')
     reason()
     find('.el-dialog .el-radio').click()
     click('确认变更')
@@ -136,6 +161,8 @@ export async function checkLogin(frame, password, report) {
     fill('rule_name', '浏览器联调规则')
     click('添加条件组')
     await waitFor(() => doc().querySelectorAll('.builder section').length === 2, 'ast')
+    click('保存')
+    await waitFor(() => doc().body.innerText.includes('变更原因并选择验证方式'), 'change-required')
     click('取消')
     await waitFor(() => find('.el-message-box')?.innerText.includes('尚未保存'), 'dirty')
     click('继续编辑')
@@ -204,7 +231,9 @@ export async function checkLogin(frame, password, report) {
     await waitFor(() => find('.el-upload__input'), 'import')
     const win = frame.contentWindow
     const transfer = new win.DataTransfer()
-    transfer.items.add(new win.File(['黑名单,手机号,123,非法手机号,'], 'bad.csv', {type:'text/csv'}))
+    const csv = ['黑名单,设备,DEV-A1,批量测试,','白名单,设备,DEV-A2,批量测试,','黑名单,手机号,123,非法手机号,',
+      '灰名单,设备,DEV-A4,批量测试,','白名单,设备,DEV-A5,批量测试,'].join('\n')
+    transfer.items.add(new win.File([csv], 'bad.csv', {type:'text/csv'}))
     const input = find('.el-upload__input')
     input.files = transfer.files
     input.dispatchEvent(new win.Event('change', {bubbles:true}))

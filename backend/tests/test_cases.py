@@ -165,6 +165,7 @@ def test_reversal_keep_and_multiple_rounds(api):
     api(path + "/archive", dict(round_no=3))
     trail = api(path + "/audit-trail")["list"]
     assert [i["action_type"] for i in trail] == ["reopen", "reverse", "reopen", "reverse", "biz_recover", "archive"]
+    assert [i["summary"] for i in trail if i["action_type"] == "reverse"] == ["维持拦截", "改判放行"]
     assert api(path)["recovery_batch"]["items"][0]["result"] == "recovered"
 
 

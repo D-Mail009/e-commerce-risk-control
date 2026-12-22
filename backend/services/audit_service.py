@@ -11,7 +11,7 @@ from domain.hash_util import GENESIS_HASH, calc_audit_record_hash
 from repositories import audit_repo
 
 _ACTIONS = dict(zip(AUDIT_ACTION_TYPES, (
-    "重开复核", "改判放行", "业务恢复", "黑名单移出", "手动归档", "规则变更",
+    "重开复核", "复核处置", "业务恢复", "黑名单移出", "手动归档", "规则变更",
     "阈值调整", "人工处置", "名单导入",
 ), strict=True))
 
@@ -81,7 +81,9 @@ def _item(row, detail=False):
     summary = _ACTIONS[row["action_type"]]
     after = row["after_json"]
     if isinstance(after, dict):
-        if "version" in after:
+        if row["action_type"] == "reverse":
+            summary = {"manual_pass": "改判放行", "manual_reject": "维持拦截"}.get(after.get("final_conclusion"), summary)
+        elif "version" in after:
             summary += " · 版本 " + str(after["version"])
         elif "imported_count" in after:
             summary += " " + str(after["imported_count"]) + " 条"

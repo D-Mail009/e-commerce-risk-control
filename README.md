@@ -1,6 +1,6 @@
 # 电商风险控制系统
 
-以 PRD V1.6 为业务基准。第一阶段完成登录、会话、请求追踪、异常响应、数据库事务和角色权限控制。第二阶段完成事件接入、风控判定、规则与名单管理、审计底座和本地演示脚本。第三阶段接通审核工作台和案件全流程。第四阶段接通大盘、事件仿真、策略与规则、审计、系统与账号。现已实现 37 个接口和 6 个一级业务页。第五阶段计划完成实验数据集、效果评估、系统验收、性能优化和交付。
+以 PRD V1.6 为业务基准。前四阶段已实现 37 个接口和 6 个一级业务页。第五阶段已完成三类样本冻结、离线效果指标计算、功能回归和[逐项验收记录](reports/acceptance.md)。本次范围只含功能验证。独立模拟集默认组拦截率 89.50%，低于 90% 目标，误杀率 1.50%，符合 ≤ 5% 的目标。详见[效果报告](reports/final-v1/metrics.md)。
 
 | 已实现接口 | 功能 | 权限 |
 | --- | --- | --- |
@@ -117,7 +117,35 @@ npm.cmd run dev -- --strictPort
 - 拦截率使用首次判定。每条规则的拦截占比取该规则命中且首次判定为拦截的去重事件数，除以窗口内全部首次拦截事件数。分母为零时显示 0。同一事件可以命中多条规则，各规则占比不能相加。
 - 预估挽回金额累计当前结论为拦截的事件标的金额，排除待审核和审核中的案件。所有效果指标仅用于模拟环境。
 
-## 测试
+## 功能回归
+
+在根目录执行以下命令。MySQL 和 Chrome 测试使用随机端口及临时目录。需将 mysqld 加入 PATH，Chrome 位置可用 CHROME_PATH 指定。命令明确排除含响应耗时检查的历史回放。
+
+```powershell
+$env:TEST_MYSQL = '1'
+$env:TEST_BROWSER = '1'
+$env:TEST_HISTORY = '0'
+.\.venv\Scripts\python.exe -B -m pytest -q backend --ignore=backend/tests/test_history.py
+Set-Location frontend
+npm.cmd test
+npm.cmd run build
+Set-Location ..
+```
+
+## F-34 离线指标
+
+在项目根目录执行以下命令，用独立临时库的种子策略核对调试集与演示集。去掉 `--seed` 可使用已配置 MySQL 的当前策略。脚本在只读事务中一次性获取规则和阈值，关闭连接后直接调用实时判定使用的求值器。按概要设计固定人审阈值 60，仅切换拦截阈值 70、80、90。人审配置不符时中止，不会改库。
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/eval_metrics.py --seed --operations reports/operations.json
+Get-Content -Encoding utf8 reports/final-v1/metrics.md
+```
+
+- [冻结样本](datasets/v1)按编号隔离，调试集 600 条、独立集 400 条、演示集 60 条。生成器按场景预标注，三个集合使用不同随机种子。场景与特征分布为合成设定，包含校园共享 IP、家庭共用设备和大促正常高频下单。它们共享场景生成方法，结果仅适用于模拟环境。
+- `scripts/freeze_samples.py` 只向不存在的目录生成样本。分组、顺序、标签、14 项特征和名单命中由 manifest 摘要校验。独立集的 `--final` 验证已完成，[封存结果](reports/final-v1/results.json)含策略快照和数据摘要。已有结果时拒绝再次执行。调参限用调试集。
+- [运营资料](reports/operations.json)来自单独的临时实例，包含操作清单、审计匹配字段、规则前后快照及本周案件。可通过设置 `EXPORT_OPERATIONS` 为新的文件路径并单独运行 `backend/tests/test_operations.py` 生成新批次。缺资料或分母为零会注明不可计算。
+
+## 可选历史回放（含耗时检查，本次未执行）
 
 从根目录运行。默认 pytest 不连接数据库。以下三个开关可独立启用，分别运行 MySQL 集成测试、Chrome 联调和 5,089 条 HTTP 回放。三者均要求 PATH 中可找到 mysqld。测试在随机端口启动独立临时实例，仅在该实例建库、建表、插入种子和运行测试，结束后关闭实例并释放临时目录。浏览器联调还需安装前端依赖和 Chrome，可用 CHROME_PATH 指定可执行文件。联调与回放使用动态端口，可与本地开发服务同时运行。
 

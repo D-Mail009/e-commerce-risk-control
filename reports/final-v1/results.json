@@ -1,0 +1,299 @@
+{
+  "disclaimer": "结论限定于模拟数据环境，不代表真实电商业务的风控能力。",
+  "version": "v1",
+  "policy": {
+    "rules": [
+      {
+        "id": 4,
+        "rule_code": "R-AFS-ADDR",
+        "rule_name": "同地址多账号退款",
+        "event_type": "after_sale_apply",
+        "score": 45,
+        "enabled": 1,
+        "version": 1,
+        "rule_version_id": 4,
+        "conditions": {
+          "groups": [
+            {
+              "logic": "AND",
+              "conditions": [
+                {
+                  "op": ">=",
+                  "value": 3,
+                  "feature": "same_address_refund_users_30d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "rule_code": "R-DEV-001",
+        "rule_name": "同设备注册聚集",
+        "event_type": "all",
+        "score": 35,
+        "enabled": 1,
+        "version": 1,
+        "rule_version_id": 2,
+        "conditions": {
+          "groups": [
+            {
+              "logic": "AND",
+              "conditions": [
+                {
+                  "op": ">=",
+                  "value": 3,
+                  "feature": "same_device_reg_users_24h"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "rule_code": "R-CPN-001",
+        "rule_name": "同设备高频领券",
+        "event_type": "coupon_receive",
+        "score": 35,
+        "enabled": 1,
+        "version": 1,
+        "rule_version_id": 3,
+        "conditions": {
+          "groups": [
+            {
+              "logic": "AND",
+              "conditions": [
+                {
+                  "op": ">=",
+                  "value": 3,
+                  "feature": "same_device_coupon_cnt_1h"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 1,
+        "rule_code": "R-NET-001",
+        "rule_name": "新账号使用代理或机房网络",
+        "event_type": "all",
+        "score": 30,
+        "enabled": 1,
+        "version": 1,
+        "rule_version_id": 1,
+        "conditions": {
+          "groups": [
+            {
+              "logic": "AND",
+              "conditions": [
+                {
+                  "op": "<",
+                  "value": 24,
+                  "feature": "user_reg_age_hours"
+                },
+                {
+                  "op": "==",
+                  "value": true,
+                  "feature": "is_proxy_or_idc_ip"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "rule_code": "R-AFS-HIGH",
+        "rule_name": "近七天高额退款",
+        "event_type": "after_sale_apply",
+        "score": 25,
+        "enabled": 1,
+        "version": 1,
+        "rule_version_id": 5,
+        "conditions": {
+          "groups": [
+            {
+              "logic": "AND",
+              "conditions": [
+                {
+                  "op": ">=",
+                  "value": 1,
+                  "feature": "same_user_high_value_refund_cnt_7d"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "review": 60,
+    "configured_reject": 80,
+    "threshold_version": 1
+  },
+  "operations": {
+    "周案件闭环处置率": [
+      1,
+      1
+    ],
+    "规则变更可追溯率": [
+      1,
+      1
+    ],
+    "审计留痕完整性": [
+      9,
+      9
+    ]
+  },
+  "operations_digest": "f920b25b83fdc53f6c5ab83604ed99e244eda2712569c9a73993f1977f193747",
+  "datasets": {
+    "debug": "87fe9f75074ceb630b16fdeb93c37687276a988af0ae5e3e85c33d5ab0eb5a9d",
+    "independent": "7a8a9daf40b25144f3739f7b90aa63bfdd1da3c3cf905f5096b3d119749f0d04",
+    "demo": "7cab20e0cbb4ecfe59beb034ce8236479b0d6e7ebbb1d67efd39d6192c8ee23f"
+  },
+  "results": {
+    "debug": [
+      {
+        "reject": 70,
+        "TP": 280,
+        "FP": 20,
+        "TN": 280,
+        "FN": 20,
+        "review_count": 2,
+        "拦截率": 93.33333333333333,
+        "误杀率": 6.666666666666667,
+        "准确率": 93.33333333333333,
+        "精确率": 93.33333333333333,
+        "召回率": 93.33333333333333,
+        "F1": 93.33333333333333,
+        "人工审核占比": 0.3333333333333333
+      },
+      {
+        "reject": 80,
+        "TP": 259,
+        "FP": 9,
+        "TN": 291,
+        "FN": 41,
+        "review_count": 34,
+        "拦截率": 86.33333333333333,
+        "误杀率": 3.0,
+        "准确率": 91.66666666666667,
+        "精确率": 96.64179104477611,
+        "召回率": 86.33333333333333,
+        "F1": 91.19718309859155,
+        "人工审核占比": 5.666666666666667
+      },
+      {
+        "reject": 90,
+        "TP": 259,
+        "FP": 9,
+        "TN": 291,
+        "FN": 41,
+        "review_count": 34,
+        "拦截率": 86.33333333333333,
+        "误杀率": 3.0,
+        "准确率": 91.66666666666667,
+        "精确率": 96.64179104477611,
+        "召回率": 86.33333333333333,
+        "F1": 91.19718309859155,
+        "人工审核占比": 5.666666666666667
+      }
+    ],
+    "independent": [
+      {
+        "reject": 70,
+        "TP": 190,
+        "FP": 15,
+        "TN": 185,
+        "FN": 10,
+        "review_count": 5,
+        "拦截率": 95.0,
+        "误杀率": 7.5,
+        "准确率": 93.75,
+        "精确率": 92.6829268292683,
+        "召回率": 95.0,
+        "F1": 93.82716049382717,
+        "人工审核占比": 1.25
+      },
+      {
+        "reject": 80,
+        "TP": 179,
+        "FP": 3,
+        "TN": 197,
+        "FN": 21,
+        "review_count": 28,
+        "拦截率": 89.5,
+        "误杀率": 1.5,
+        "准确率": 94.0,
+        "精确率": 98.35164835164835,
+        "召回率": 89.5,
+        "F1": 93.717277486911,
+        "人工审核占比": 7.0
+      },
+      {
+        "reject": 90,
+        "TP": 179,
+        "FP": 3,
+        "TN": 197,
+        "FN": 21,
+        "review_count": 28,
+        "拦截率": 89.5,
+        "误杀率": 1.5,
+        "准确率": 94.0,
+        "精确率": 98.35164835164835,
+        "召回率": 89.5,
+        "F1": 93.717277486911,
+        "人工审核占比": 7.0
+      }
+    ],
+    "demo": [
+      {
+        "reject": 70,
+        "TP": 28,
+        "FP": 1,
+        "TN": 29,
+        "FN": 2,
+        "review_count": 0,
+        "拦截率": 93.33333333333333,
+        "误杀率": 3.3333333333333335,
+        "准确率": 95.0,
+        "精确率": 96.55172413793103,
+        "召回率": 93.33333333333333,
+        "F1": 94.91525423728814,
+        "人工审核占比": 0.0
+      },
+      {
+        "reject": 80,
+        "TP": 28,
+        "FP": 1,
+        "TN": 29,
+        "FN": 2,
+        "review_count": 0,
+        "拦截率": 93.33333333333333,
+        "误杀率": 3.3333333333333335,
+        "准确率": 95.0,
+        "精确率": 96.55172413793103,
+        "召回率": 93.33333333333333,
+        "F1": 94.91525423728814,
+        "人工审核占比": 0.0
+      },
+      {
+        "reject": 90,
+        "TP": 28,
+        "FP": 1,
+        "TN": 29,
+        "FN": 2,
+        "review_count": 0,
+        "拦截率": 93.33333333333333,
+        "误杀率": 3.3333333333333335,
+        "准确率": 95.0,
+        "精确率": 96.55172413793103,
+        "召回率": 93.33333333333333,
+        "F1": 94.91525423728814,
+        "人工审核占比": 0.0
+      }
+    ]
+  }
+}

@@ -22,9 +22,12 @@ def api():
                 token = http.post("/api/auth/login", json=dict(username=role, password="123456")).json()["data"]["token"]
                 headers[role] = {"Authorization": "Bearer " + token}
 
-            def request(path, body=None, code=0, role="reviewer_a", method=None):
-                resp = http.request(method or ("POST" if body is not None else "GET"), "/api/" + path,
-                                    headers=headers[role], json=body)
+            def request(path, body=None, code=0, role="reviewer_a", method=None, *, request_id=None, files=None):
+                auth = headers[role].copy()
+                if request_id:
+                    auth["X-Request-Id"] = request_id
+                resp = http.request(method or ("POST" if body is not None or files else "GET"), "/api/" + path,
+                                    headers=auth, json=body, files=files)
                 result = resp.json()
                 if code is None:
                     return result["code"]
