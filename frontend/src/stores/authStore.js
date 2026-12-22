@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useDashboardStore } from './dashboardStore.js'
 import * as authApi from '../api/auth.js'
 import router from '../router/index.js'
 import { getDefaultPathByRole } from '../router/permissions.js'
@@ -35,6 +36,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     clearSession() {
+      useDashboardStore().$reset()
       this.token = ''
       this.user = null
       localStorage.removeItem('risk_token')

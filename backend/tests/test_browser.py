@@ -84,4 +84,4 @@ def test_browser_login(tmp_path):
                     "--dump-dom", f"http://127.0.0.1:{web}/check.html",
                 ], capture_output=True, timeout=100, check=True)
                 progress = re.search(r'<output id="progress">(.*?)</output>', result.stdout.decode("utf-8"))
-                assert progress and progress.group(1).endswith(" PASS"), progress and progress.group(1)
+                assert progress and progress.group(1).endswith(" PASS"), progress and progress.group(1)[-180:]

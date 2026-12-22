@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getCaseDetail, reverseCase } from '../api/cases.js'
 import CaseQueue from '../page-components/CaseQueue.vue'
@@ -7,6 +8,10 @@ import CaseEvidence from '../page-components/CaseEvidence.vue'
 import CaseActions from '../page-components/CaseActions.vue'
 
 const queue = ref()
+const route = useRoute()
+onMounted(() => {
+  if (typeof route.query.caseId === 'string' && route.query.caseId) load(route.query.caseId)
+})
 const selected = ref('')
 const detail = ref()
 const loading = ref(false)

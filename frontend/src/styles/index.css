@@ -14,3 +14,19 @@ h1 { font-size: 18px; line-height: 26px; font-weight: 600; }
 .el-card { --el-card-border-radius: 8px; --el-card-padding: 16px; }
 .el-card.is-always-shadow { box-shadow: 0 2px 12px 0 rgba(0, 0, 0, .04); }
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+
+.console-page { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.console-page h2, .panel-title { font-size: 16px; font-weight: 600; line-height: 24px; }
+.console-page .el-card { min-width: 0; }
+.panel-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.filter-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.filter-row .el-select { width: 148px; }
+.filter-row > .el-input { width: 200px; }
+.filter-row .el-button + .el-button { margin-left: 0; }
+.filter-row .el-date-editor { max-width: 380px; }
+.filter-row .push { margin-left: auto; }
+.caption { font-size: 12px; line-height: 18px; color: #606266; font-weight: 400; }
+.console-page .el-table th.el-table__cell { background: #f5f7fa; color: #303133; }
+.console-page .el-pagination { margin-top: 16px; justify-content: flex-end; }
+.console-page .el-tabs__header { margin-bottom: 16px; }
+.el-dialog .el-alert { margin-bottom: 12px; }

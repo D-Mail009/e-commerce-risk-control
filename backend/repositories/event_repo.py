@@ -184,3 +184,81 @@ def other_restriction(conn, case_id, number, types):
 def login_for_update(conn, event_id):
     return query_one(conn, """SELECT id,user_id,device_id,ip,event_time FROM risk_event
         WHERE id=%s AND event_type='login' FOR UPDATE""", (event_id,))
+
+
+def _event_page(conn, fields, source, args, page, page_size, ascending=False):
+    total = query_one(conn, "SELECT COUNT(*) AS total " + source, args)["total"]
+    order = " ORDER BY e.event_time,e.id" if ascending else " ORDER BY e.event_time DESC,e.id DESC"
+    rows = query_all(conn, "SELECT " + fields + source + order + " LIMIT %s OFFSET %s",
+                     [*args, page_size, (page - 1) * page_size])
+    return rows, total
+
+
+def list_sample_events(conn, event_type, keyword, page, page_size):
+    source = """ FROM risk_event e JOIN buyers b ON b.id=e.user_id
+        WHERE e.decision IS NOT NULL AND e.feature_snapshot IS NOT NULL"""
+    args = []
+    if event_type:
+        source += " AND e.event_type=%s"
+        args.append(event_type)
+    if keyword:
+        source += " AND (e.event_no LIKE %s OR b.buyer_no LIKE %s)"
+        args.extend(["%" + keyword + "%"] * 2)
+    return _event_page(conn, """e.id AS sample_id,e.event_no AS sample_event_no,e.event_type,e.event_time,
+        e.decision,e.risk_score,e.risk_level,e.feature_snapshot""", source, args, page, page_size)
+
+
+def get_dashboard_event_metrics(conn, start, end):
+    return query_one(conn, """SELECT COUNT(*) AS event_count,COUNT(IF(decision='reject',1,NULL)) AS reject_count,
+        COUNT(IF(risk_level='low',1,NULL)) AS low,COUNT(IF(risk_level='medium',1,NULL)) AS medium,
+        COUNT(IF(risk_level='high',1,NULL)) AS high FROM risk_event
+        WHERE decision IS NOT NULL AND event_time BETWEEN %s AND %s""", (start, end))
+
+
+def get_dashboard_recovered_amount(conn, start, end):
+    return query_one(conn, """SELECT COALESCE(SUM(e.subject_amount),0) AS amount FROM risk_event e
+        LEFT JOIN risk_case c ON c.id=e.case_id WHERE e.current_decision='reject' AND e.event_time BETWEEN %s AND %s
+        AND (e.case_id IS NULL OR c.status NOT IN ('pending_review','reviewing'))""", (start, end))["amount"]
+
+
+def get_dashboard_trend(conn, start, end, granularity):
+    fmt = "%H:00" if granularity == "hour" else "%Y-%m-%d"
+    return query_all(conn, """SELECT DATE_FORMAT(DATE_ADD(event_time, INTERVAL 8 HOUR),%s) AS label,
+        COUNT(*) AS event_count,COUNT(IF(decision='reject',1,NULL)) AS reject_count FROM risk_event
+        WHERE decision IS NOT NULL AND event_time BETWEEN %s AND %s GROUP BY label ORDER BY label""",
+        (fmt, start, end))
+
+
+def get_dashboard_rule_top10(conn, start, end):
+    return query_all(conn, """SELECT h.rule_id,MAX(h.rule_code) AS rule_code,MAX(h.rule_name) AS rule_name,
+        COUNT(*) AS hit_count,COUNT(DISTINCT IF(e.decision='reject',e.id,NULL)) AS rejected_hits
+        FROM event_hits h JOIN risk_event e ON e.id=h.event_id WHERE h.event_time BETWEEN %s AND %s
+        GROUP BY h.rule_id ORDER BY hit_count DESC,h.rule_id LIMIT 10""", (start, end))
+
+
+def list_recent_judged_events(conn, limit=20):
+    return query_all(conn, """SELECT e.id AS event_id,e.event_no,e.event_time,e.event_type,b.buyer_no,e.risk_score,
+        e.decision,e.degraded FROM risk_event e JOIN buyers b ON b.id=e.user_id
+        WHERE e.decision IS NOT NULL ORDER BY e.event_time DESC,e.id DESC LIMIT %s""", (limit,))
+
+
+def count_degrade_pass(conn, start, end):
+    return query_one(conn, """SELECT COUNT(*) AS n FROM risk_event WHERE degraded=1 AND decision IS NOT NULL
+        AND event_time BETWEEN %s AND %s""", (start, end))["n"]
+
+
+def list_degrade_events(conn, start, end, event_no, fault_type, fallback_action, page, page_size,
+                        event_type=None, sort_order="desc"):
+    source = """ FROM risk_event e JOIN buyers b ON b.id=e.user_id LEFT JOIN risk_case c ON c.id=e.case_id
+        WHERE e.fault_type IS NOT NULL AND e.decision IS NOT NULL AND e.event_time BETWEEN %s AND %s"""
+    args = [start, end]
+    for column, value in (("event_no", event_no), ("fault_type", fault_type), ("event_type", event_type)):
+        if value is not None:
+            source += " AND e." + column + "=%s"
+            args.append(value)
+    if fallback_action:
+        source += " AND e.degraded=%s"
+        args.append(int(fallback_action == "fail_open"))
+    return _event_page(conn, """e.id AS event_id,e.event_no,e.event_time,e.event_type,b.buyer_no,e.fault_type,
+        IF(e.degraded=1,'fail_open','fail_closed') AS fallback_action,e.degraded,e.decision,e.case_id,c.case_no""",
+        source, args, page, page_size, sort_order == "asc")

@@ -39,7 +39,17 @@ function rejectResponse(response) {
   throw error
 }
 
-http.interceptors.response.use(
-  res => res.status === 200 && res.data?.code === 0 ? res.data.data : rejectResponse(res),
-  err => rejectResponse(err.response),
-)
+async function unpack(response) {
+  if (response?.data instanceof Blob) {
+    if (response.status === 200 && response.data.type.startsWith('text/csv')) return response.data
+    try {
+      response.data = JSON.parse(await response.data.text())
+    } catch {
+      return rejectResponse(response)
+    }
+  }
+  if (response?.status === 200 && response.data?.code === 0) return response.data.data
+  return rejectResponse(response)
+}
+
+http.interceptors.response.use(unpack, err => unpack(err.response))

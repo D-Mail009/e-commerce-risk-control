@@ -193,3 +193,12 @@ def finish_recovery(conn, batch_id, counts):
         WHERE id=%s AND finished_at IS NULL""",
         ("failed" if counts["failed"] else "success", counts["recovered"], counts["not_required"],
          counts["failed"], batch_id))
+
+
+def count_pending_review_cases(conn):
+    return query_one(conn, "SELECT COUNT(*) AS n FROM risk_case WHERE status='pending_review'")["n"]
+
+
+def count_auto_reject_cases(conn, start, end):
+    return query_one(conn, """SELECT COUNT(*) AS n FROM risk_case WHERE source='system_auto_reject'
+        AND created_at BETWEEN %s AND %s""", (start, end))["n"]

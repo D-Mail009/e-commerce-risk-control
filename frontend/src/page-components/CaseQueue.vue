@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { listCases } from '../api/cases.js'
 import { CASE_STATUS_MAP, events, queueParams, RISK_LEVEL_MAP } from '../workbench.js'
 import CaseStatusTag from '../components/CaseStatusTag.vue'
@@ -10,6 +11,12 @@ const emit = defineEmits(['select'])
 const initial = () => ({ quick: '', keyword: '', states: ['pending_review', 'reviewing', 'resolved'],
   range: [], event: '', level: '', source: '' })
 const filters = reactive(initial())
+const route = useRoute()
+if (route.query.view === 'pending') filters.quick = 'pending'
+if (typeof route.query.caseId === 'string' && route.query.caseId) {
+  filters.quick = 'all'
+  filters.keyword = route.query.caseId
+}
 const data = ref({ list: [], counts: {}, total: 0, page: 1 })
 const loading = ref(true)
 const failure = ref(false)
