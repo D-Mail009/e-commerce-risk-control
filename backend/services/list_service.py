@@ -199,12 +199,16 @@ def _parse(content, filename):
 
 def import_entries(file_bytes, filename, current_user, request_id):
     rows = _parse(file_bytes, filename)
-    counts = Counter(_key(r) for r in rows)
+    # 同库表的大小写不敏感唯一索引保持一致，错误行仍回显文件原值。
+    def comparison_key(row):
+        return row["dimension"], row["value"].casefold(), row["list_type"]
+
+    counts = Counter(comparison_key(r) for r in rows)
     now = _now()
     errors, valid = [], []
     for row in rows:
         issues = list(_errors(row))
-        if counts[_key(row)] > 1:
+        if counts[comparison_key(row)] > 1:
             issues.append(("value", "主体值", "同文件内重复（同维度同值同类型）", 20005))
         try:
             row["expire_at"] = _expiry(row, now)

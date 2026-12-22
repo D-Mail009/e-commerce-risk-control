@@ -123,10 +123,19 @@ def _accept(event):
     with transaction() as conn:
         buyer = subject_repo.find_buyer_by_no(conn, event["buyer_no"])
         if not buyer:
+            # 已受理的编号被改成不存在的买家时仍须报告同号异内容。
+            previous = event_repo.find_event_by_no(conn, event["event_no"])
+            if previous and previous["request_hash"] != event["request_hash"]:
+                raise BizError(20001)
             raise BizError(20002)
         device = subject_repo.ensure_device(conn, event["device_no"], event["event_time"])
         event.update(user_id=buyer["id"], device_id=device["id"])
-        event["id"] = event_repo.insert_event_t1(conn, event)
+        try:
+            event["id"] = event_repo.insert_event_t1(conn, event)
+        except pymysql.IntegrityError as exc:
+            if exc.args[0] == 1062 and "uk_event_no" in str(exc):
+                raise _ReplayDetected from None
+            raise
         try:
             event["doc_id"] = _create_document(conn, event)
         except pymysql.IntegrityError as exc:
@@ -284,13 +293,12 @@ def ingest_event(payload, current_user, request_id):
     event = _validate_event(payload)
     try:
         _accept(event)
-    except pymysql.IntegrityError as exc:
-        if exc.args[0] != 1062 or "uk_event_no" not in str(exc):
-            raise BizError(50002) from None
+    except _ReplayDetected:
         # T1 已回滚，重新获取一致性快照。
         with read_connection() as conn:
             existing = event_repo.find_event_by_no(conn, event["event_no"])
             if not existing:
+                logger.error("stage=T1 error=MissingDuplicateEvent")
                 raise BizError(50001)
             if existing["request_hash"] != event["request_hash"]:
                 raise BizError(20001)

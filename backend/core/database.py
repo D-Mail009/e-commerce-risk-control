@@ -123,7 +123,7 @@ def execute(conn: Any, sql: str, params: tuple | list = ()) -> int:
         return cursor.rowcount
 
 
-def execute_insert(conn: Any, sql: str, params: tuple | list = ()) -> int:
+def execute_insert(conn: Any, sql: str, params: tuple | list | dict = ()) -> int:
     with conn.cursor() as cursor:
         cursor.execute(sql, params)
         return int(cursor.lastrowid)

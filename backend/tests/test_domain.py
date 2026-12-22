@@ -49,3 +49,27 @@ def test_digest_normalization():
     assert calc_request_hash(base) == calc_request_hash(dict(amount="1.00", phone=base["shipping_phone"],
                                                              pay_method="wechat", simulate_fault="timeout"))
     assert calc_request_hash(base) != calc_request_hash(dict(base, pay_method="alipay"))
+
+
+def test_budget_resets_even_after_error(monkeypatch):
+    from types import SimpleNamespace
+    from repositories import event_repo
+    settings = []
+    monkeypatch.setattr(event_repo, "set_session_max_execution_time", lambda conn, ms: settings.append(ms))
+    monkeypatch.setattr(event_repo, "time", SimpleNamespace(monotonic=lambda: 3.0))
+    assert event_repo.budgeted_read(None, 3.0, lambda conn: 1) == 1
+    assert settings == [1, 0]
+    with pytest.raises(TimeoutError):
+        event_repo.budgeted_read(None, 2.99, lambda conn: 1)
+    with pytest.raises(ValueError):
+        event_repo.budgeted_read(None, 5.0, lambda conn: int("bad"))
+    assert settings == [1, 0, 1000, 0]
+
+
+def test_grey_expiry_uses_beijing_calendar():
+    from datetime import datetime
+    from services.list_service import _expiry
+    base = datetime(2026, 12, 31, 16)
+    assert _expiry({"list_type": "grey"}, base) == datetime(2027, 1, 31, 15, 59, 59, 999000)
+    assert _expiry({"list_type": "black"}, base) is None
+    assert _expiry({"list_type": "white"}, base) is None

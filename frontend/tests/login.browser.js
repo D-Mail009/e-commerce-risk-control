@@ -20,9 +20,68 @@ export async function checkLogin(frame, password, report) {
   }
 
   function click(text) {
-    const button = [...doc().querySelectorAll('button')].find(b => b.textContent.trim() === text)
+    const button = [...doc().querySelectorAll('button')].find(b => b.textContent.trim() === text && b.offsetWidth)
     if (!button) throw Error('未找到按钮 ' + text)
     button.click()
+  }
+
+  function reason() {
+    const field = [...doc().querySelectorAll('textarea')].find(el => el.offsetWidth)
+    field.value = '核实正常交易'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  function ticket(label) {
+    return [...doc().querySelectorAll('.ticket')].find(b => b.innerText.includes(label))
+  }
+
+  async function workbench() {
+    await waitFor(() => ticket('待审'), 'queue')
+    ticket('待审').click()
+    await waitFor(() => find('.evidence')?.innerText.includes('1800.00') && find('.network canvas'), 'evidence')
+    if (!find('.actions').innerText.includes('开始审核')) throw Error('打开详情意外占锁')
+    find('.evidence .el-table__row').click()
+    await waitFor(() => find('.evidence')?.innerText.includes('2500.00'), 'switch')
+    click('开始审核')
+    await waitFor(() => find('.actions textarea'), 'claim')
+    find('.actions .el-radio').click()
+    reason()
+    click('提交处置')
+    await waitFor(() => find('.case-confirm')?.innerText.includes('2 条事件'), 'confirm')
+    click('确认提交')
+    await waitFor(() => find('.actions')?.innerText.includes('人工放行') && ticket('自动拦截'), 'dispose')
+    ticket('自动拦截').click()
+    await waitFor(() => find('.actions')?.innerText.includes('重开复核'), 'auto')
+    click('重开复核')
+    await waitFor(() => find('.actions textarea')?.offsetWidth, 'reopen-dialog')
+    reason()
+    click('确认重开')
+    await waitFor(() => find('.actions')?.innerText.includes('其他审核员复核'), 'separation')
+    click('退出登录')
+    await waitFor(() => path() === '/login' && find('form'), 'switch-reviewer')
+    login('reviewer_b', password)
+    await waitFor(() => ticket('待审'), 'reopened')
+    ticket('待审').click()
+    await waitFor(() => find('.actions')?.innerText.includes('开始审核'), 'second-review')
+    click('开始审核')
+    await waitFor(() => find('.actions textarea'), 'second-claim')
+    find('.actions .el-radio').click()
+    reason()
+    click('提交复核')
+    await waitFor(() => find('.case-confirm')?.offsetWidth, 'reverse')
+    click('确认提交')
+    await waitFor(() => find('.actions .el-dialog')?.innerText.includes('198.51.100.88'), 'blacklist')
+    if (find('.actions .el-dialog input[type=checkbox]').checked) throw Error('错误默认移出')
+    click('确认处理')
+    await waitFor(() => find('.case-confirm')?.innerText.includes('保留全部'), 'keep')
+    click('确认提交')
+    await waitFor(() => find('.actions')?.innerText.includes('已恢复') &&
+      !find('.actions').innerText.includes('处理黑名单确认'), 'recovered')
+    click('归档')
+    await waitFor(() => find('.actions .el-dialog')?.innerText.includes('归档后为终态'), 'archive-dialog')
+    click('确认归档')
+    await waitFor(() => find('.actions')?.innerText.includes('已归档（终态）') &&
+      find('.actions').innerText.includes('已恢复'), 'archive')
   }
 
   function login(name, secret) {
@@ -56,6 +115,7 @@ export async function checkLogin(frame, password, report) {
     await waitFor(() => path() === '/403' && find('.el-result'), 'forbidden')
     click('返回首页')
     await waitFor(atHome, 'home')
+    if (name === 'reviewer_a') await workbench()
     click('退出登录')
     await waitFor(() => path() === '/login' && find('form') && !localStorage.getItem('risk_token'), 'logout')
   }

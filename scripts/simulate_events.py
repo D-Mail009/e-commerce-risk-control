@@ -96,9 +96,18 @@ def build_fixture(day, batch, scenario, history=0, fault=None, fixture=None):
         for i in range(20):
             coupon(actor, 61200 + i)
     if fixture == "demo":
+        # 核心账号共享四类实体，外围账号各共享一种，截取后仍能核对四类路径。
+        subnet = zlib.crc32(batch.encode("ascii"))
+        shared_ip = f"10.50.{1 + subnet % 254}.{1 + subnet // 254 % 254}"
+        shared_phone = "137%08d" % phone_start
         for i in range(23):
-            peer = register("G" + str(i), 970, batch + "-GRAPH", "10.50.1.8")
-            order(peer, 62000 + i, "200.00", "演示图谱-" + batch, "13700009999")
+            core = i < 5 or i == 22
+            device = batch + "-GRAPH" if core or i % 4 == 0 else None
+            ip = shared_ip if core or i % 4 == 1 else f"10.51.1.{i}"
+            peer = register("G" + str(i), 970, device, ip)
+            address = "演示图谱-" + batch if core or i % 4 == 2 else "独立地址-" + peer["user_id"]
+            phone = shared_phone if core or i % 4 == 3 else buyers[-1][2]
+            order(peer, 62000 + i, "200.00", address, phone)
         old = register("EXPIRED", -50 * 1440, ip="198.51.100.88")
         coupon(old, -35 * 86400)
         coupon(old, 63000)
@@ -135,7 +144,8 @@ def post(path, body, token=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    request = Request("http://127.0.0.1:8000/api/" + path, json.dumps(body).encode(), headers)
+    port = int(os.getenv("DEMO_API_PORT", "8000"))
+    request = Request(f"http://127.0.0.1:{port}/api/" + path, json.dumps(body).encode(), headers)
     try:
         with urlopen(request, timeout=15) as response:
             result = json.load(response)
@@ -168,12 +178,23 @@ def main():
     if config.DB_HOST not in ("localhost", "127.0.0.1", "::1") or not config.DB_USER:
         parser.error("仅支持已配置 DB_USER 的本地演示库")
     token = post("auth/login", {"username": "admin_a", "password": os.getenv("DEMO_PASSWORD", "123456")})["token"]
+    if args.fixture == "demo":
+        reviewer = post("auth/login", {"username": "reviewer_a",
+                                      "password": os.getenv("DEMO_REVIEWER_PASSWORD", "123456")})["token"]
     try:
         prepare_buyers(buyers)
     finally:
         db.close_pool()
     for index, event in enumerate(events, 1):
         result = post("events/ingest", event, token)
+        if args.fixture == "demo" and event["user_id"] == "U-" + batch + "-G0":
+            if result["decision"] == "review" and result["case_created"] and not result["idempotent_replay"]:
+                path = "cases/" + result["case_no"]
+                post(path + "/claim", {"round_no": 1}, reviewer)
+                post(path + "/dispose", dict(round_no=1, conclusion="manual_pass", reason="演示核实正常订单"), reviewer)
+                print("可归档样例", result["case_no"])
+            else:
+                print("当前策略未产生预期人审案件，跳过可归档样例")
         if index > args.history or index % 500 == 0 or result["fault_type"] != "none":
             print(index, result["event_no"], result["decision"], result["risk_score"],
                   result["case_no"], result["fault_type"])

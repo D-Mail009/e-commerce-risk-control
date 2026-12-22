@@ -17,6 +17,7 @@ APP_TITLE = "电商风险控制系统"
 ROUTER_SPECS = (
     ("auth", "认证与会话"),
     ("ingest", "事件接入"),
+    ("cases", "审核工作台"),
     ("rules", "规则与阈值"),
     ("lists", "黑白灰名单"),
     ("audit", "审计日志中心"),

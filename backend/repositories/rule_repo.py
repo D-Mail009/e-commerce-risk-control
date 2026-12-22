@@ -100,3 +100,10 @@ def update_thresholds(conn, payload, baseline, user_id):
         updated_by=%s,updated_at=UTC_TIMESTAMP(3) WHERE id=1 AND version=%s""",
         (payload["review_threshold"], payload["reject_threshold"], payload["change_reason"],
          payload["verify_method"], baseline, user_id, payload["version"]))
+
+
+def list_version_snapshots(conn, ids):
+    if not ids:
+        return []
+    return query_all(conn, """SELECT id AS rule_version_id,rule_id,rule_code,rule_name,version,score,enabled,
+        conditions_json FROM rule_version WHERE id IN %s""", (tuple(ids),))

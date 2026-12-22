@@ -2,7 +2,6 @@
 
 import os
 import re
-import secrets
 import shutil
 import socket
 import subprocess
@@ -32,6 +31,12 @@ try {
 </script>"""
 
 
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 @contextmanager
 def serve(command, directory, port, env=None):
     with socket.socket() as probe:
@@ -59,21 +64,24 @@ def serve(command, directory, port, env=None):
 def test_browser_login(tmp_path):
     chrome = (os.getenv("CHROME_PATH") or shutil.which("chrome") or shutil.which("google-chrome")
               or r"C:\Program Files\Google\Chrome\Application\chrome.exe")
-    api = [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000"]
-    vite = ["node", "node_modules/vite/bin/vite.js", "--strictPort"]
-    page = FRONTEND / ("check-" + secrets.token_hex(12) + ".html")
+    port = free_port()
+    api = [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)]
+    vite = ["node", "tests/serve.browser.js"]
     with isolated_mysql() as settings:
         env = dict(os.environ, **{key: str(value) for key, value in settings.items()})
-        with serve(api, ROOT / "backend", 8000, env), serve(vite, FRONTEND, 5173):
-            with page.open("x", encoding="utf-8") as file:
-                file.write(HARNESS)
-            try:
+        with serve(api, ROOT / "backend", port, env):
+            for scenario in ("refund", "shared"):
+                subprocess.run([sys.executable, "-B", "scripts/simulate_events.py", "--scenario", scenario],
+                               cwd=ROOT, env=dict(env, DEMO_API_PORT=str(port), DEMO_PASSWORD="123456"),
+                               check=True, timeout=45)
+            web = free_port()
+            test_env = dict(os.environ, TEST_PAGE=HARNESS, TEST_API_PORT=str(port),
+                            TEST_WEB_PORT=str(web), TEST_CACHE=str(tmp_path / "vite-cache"))
+            with serve(vite, FRONTEND, web, test_env):
                 result = subprocess.run([
                     chrome, "--headless", "--disable-gpu", "--no-first-run", "--disable-background-networking",
                     "--user-data-dir=" + str(tmp_path / "profile"), "--virtual-time-budget=90000",
-                    "--dump-dom", "http://127.0.0.1:5173/" + page.name,
+                    "--dump-dom", f"http://127.0.0.1:{web}/check.html",
                 ], capture_output=True, timeout=100, check=True)
                 progress = re.search(r'<output id="progress">(.*?)</output>', result.stdout.decode("utf-8"))
                 assert progress and progress.group(1).endswith(" PASS"), progress and progress.group(1)
-            finally:
-                page.unlink()

@@ -31,6 +31,9 @@ def _safe(value, key=""):
     if key in ("phone", "shipping_phone"):
         return mask_phone(str(value))
     if isinstance(value, str):
+        value = re.sub(r"(?i)\bBearer\s+\S+", "Bearer ***", value)
+        value = re.sub(r"\beyJ[\w-]+\.[\w-]+\.[\w-]+", "***", value)
+        value = re.sub(r"\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}", "***", value)
         return re.sub(r"(?<!\d)1\d{10}(?!\d)", lambda m: mask_phone(m[0]), value)
     if isinstance(value, datetime):
         return to_bj_str(value)

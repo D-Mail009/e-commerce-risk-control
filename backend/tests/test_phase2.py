@@ -36,6 +36,47 @@ def call(client, method, path, body=None, code=0, role="strategist", **kwargs):
     return result["data"]
 
 
+@pytest.mark.parametrize("method,path,allowed", [
+    ("GET", "/rules", "strategist"),
+    ("GET", "/rules/1", "strategist"),
+    ("POST", "/rules", "strategist"),
+    ("PUT", "/rules/1", "strategist"),
+    ("POST", "/rules/1/toggle", "strategist"),
+    ("GET", "/rules/1/versions", "strategist"),
+    ("GET", "/thresholds", "strategist"),
+    ("PUT", "/thresholds", "strategist"),
+    ("GET", "/lists", "strategist"),
+    ("POST", "/lists", "strategist"),
+    ("PUT", "/lists/1", "strategist"),
+    ("POST", "/lists/1/remove", "strategist"),
+    ("POST", "/lists/import", "strategist"),
+    ("GET", "/lists/import-template", "strategist"),
+    ("GET", "/audit-logs", "admin"),
+    ("GET", "/audit-logs/1", "admin"),
+    ("GET", "/audit-logs/verify", "admin"),
+])
+def test_access_control(client, method, path, allowed):
+    # 即使请求体缺失，也应先完成身份和角色校验。
+    response = client.request(method, "/api" + path)
+    assert response.status_code == 401 and response.json()["code"] == 30101
+    for role, headers in client.roles.items():
+        if role != allowed:
+            response = client.request(method, "/api" + path, headers=headers)
+            assert response.status_code == 403 and response.json()["code"] == 30201
+
+
+def test_ingest_roles_and_case_sensitive_event_no(client):
+    event = fixture_data("ROLES", "history", 1)[0]
+    response = client.post("/api/events/ingest", json=event)
+    assert response.status_code == 401 and response.json()["code"] == 30101
+    first = call(client, "POST", "/events/ingest", event, role="reviewer")
+    assert not first["idempotent_replay"]
+    replay = call(client, "POST", "/events/ingest", event, role="strategist")
+    assert replay == dict(first, idempotent_replay=True)
+    other = ingest(client, dict(event, event_no=event["event_no"].lower()))
+    assert other["event_id"] != first["event_id"] and not other["idempotent_replay"]
+
+
 def test_audit(client):
     def verify():
         return call(client, "GET", "/audit-logs/verify", role="admin")
@@ -48,26 +89,32 @@ def test_audit(client):
                 "测试", "request_" + str(index))
 
     call(client, "GET", "/audit-logs", code=30201)
-    assert verify()["valid"]
+    initial = verify()
+    assert initial["valid"]
+    offset = initial["checked_count"]
     with ThreadPoolExecutor(4) as pool:
         ids = list(pool.map(append, range(8)))
-    assert verify()["checked_count"] == 8
+    assert verify()["checked_count"] == offset + 8
     item = call(client, "GET", "/audit-logs/" + str(ids[0]), role="admin")
     assert item["after_json"]["nested"] == [{"token": "***", "phone": "138****5678", "address": "***"}]
-    assert call(client, "GET", "/audit-logs?operator=strat&page=9", role="admin")["total"] == 8
-    assert audit_service.list_object_audit("rule", "TEST", 1, 2)["list"][0]["chain_seq"] == 1
+    assert call(client, "GET", "/audit-logs?operator=strat&object_id=TEST&page=9", role="admin")["total"] == 8
+    trail = audit_service.list_object_audit("rule", "TEST", 1, 8)["list"]
+    assert sorted(row["chain_seq"] for row in trail) == list(range(offset + 1, offset + 9))
     with pytest.MonkeyPatch.context() as patch:
         source = audit_service.audit_repo.iter_audit_chain
         def altered(*args):
             rows = source(*args)
-            rows[2]["reason"] = "changed"
+            for row in rows:
+                if row["chain_seq"] == offset + 3:
+                    row["reason"] = "changed"
             return rows
         patch.setattr(audit_service.audit_repo, "iter_audit_chain", altered)
-        assert verify()["first_bad_seq"] == 3
+        assert verify()["first_bad_seq"] == offset + 3
 
 
 def test_rule_lifecycle(client):
     call(client, "GET", "/rules", code=30201, role="admin")
+    call(client, "GET", "/rules?enabled=2", code=10001)
     assert "conditions" not in call(client, "GET", "/rules?enabled=1")["list"][0]
     meta = dict(change_reason="测试即时生效", verify_method="experience")
     rule = dict(meta, rule_name="风控测试", event_type="login", score=30,
@@ -143,6 +190,7 @@ def test_duplicate_while_pending(client, monkeypatch):
         original = pending.result()
     replay = ingest(client, dict(event, face_value="150", simulate_fault="exception"))
     assert replay == dict(original, idempotent_replay=True)
+    ingest(client, dict(event, user_id="MISSING-BUYER"), 20001)
     ingest(client, dict(event, event_no="other-number"), 10001)
     with db.read_connection() as conn:
         assert not db.query_one(conn, "SELECT id FROM devices WHERE device_no='D-ROLLBACK'")
@@ -244,6 +292,75 @@ def test_validation_and_missing_subjects(client):
     ingest(client, pay, 20003)
     for value in (0, -1, "0", "0.001", "NaN", "1e3", True):
         ingest(client, dict(pay, pay_amount=value), 10001)
+
+
+def test_failed_audit_rolls_back_all_changes(client, monkeypatch):
+    from repositories import audit_repo
+    before = call(client, "GET", "/audit-logs/verify", role="admin")
+    monkeypatch.setattr(audit_repo, "update_audit_head", lambda *args: 0)
+    rule = dict(rule_code="ROLLBACK", rule_name="回滚验证", event_type="order_pay", score=30,
+                conditions=call(client, "GET", "/rules/1")["conditions"],
+                change_reason="审计写入故障测试", verify_method="simulation")
+    call(client, "POST", "/rules", rule, code=50001)
+    call(client, "POST", "/lists/import", code=50001,
+         files={"file": ("audit.csv", "grey,device,ROLLBACK,审计回滚,\n".encode())})
+    assert call(client, "GET", "/lists?keyword=ROLLBACK")["total"] == 0
+    assert call(client, "GET", "/rules?keyword=ROLLBACK")["total"] == 0
+    with db.read_connection() as conn:
+        assert not db.query_one(conn, "SELECT id FROM rule_version WHERE rule_code=%s", ("ROLLBACK",))
+    assert call(client, "GET", "/audit-logs/verify", role="admin") == before
+
+
+def test_concurrent_writers(client):
+    from threading import Barrier
+
+    def race(method, path, body):
+        start = Barrier(2)
+
+        def submit():
+            start.wait(timeout=5)
+            return client.request(method, "/api" + path, json=body,
+                                  headers=client.roles["strategist"]).json()["code"]
+
+        with ThreadPoolExecutor(2) as pool:
+            futures = [pool.submit(submit) for _ in range(2)]
+            return sorted(f.result() for f in futures)
+
+    data = dict(list_type="grey", dimension="device", value="RACE-LIST", reason="并发去重")
+    assert race("POST", "/lists", data) == [0, 20004]
+    thresholds = call(client, "GET", "/thresholds")
+    change = dict(version=thresholds["version"], review_threshold=60, reject_threshold=80,
+                  change_reason="并发修改阈值验证", verify_method="experience")
+    assert race("PUT", "/thresholds", change) == [0, 40006]
+    assert call(client, "GET", "/audit-logs/verify", role="admin")["valid"]
+
+
+def test_import_rejects_bad_file_and_all_bad_rows(client):
+    for filename, content in (("bad.csv", b"x,y,z"), ("bad.xlsx", b"broken"),
+                              ("bad.csv", b"x" * (2 * 1024 * 1024 + 1)),
+                              ("bad.csv", b"black,device,X,test,\n" * 1001)):
+        call(client, "POST", "/lists/import", code=10001, files={"file": (filename, content)})
+    body = ("黑名单,地址,Room A,重复,\n黑名单,地址,room a,重复,\n"
+            "grey,user,lower,错误,\nwhite,phone,123,错误,\nblack,ip,10.1.2.3,日期错误,2026-02-29\n")
+    result = call(client, "POST", "/lists/import", code=20005, files={"file": ("rows.csv", body.encode())})
+    assert [e["row_no"] for e in result["errors"]] == [1, 2, 3, 4, 5]
+    assert result["imported_count"] == 0
+
+
+def test_list_priority_and_archived_evidence(client):
+    import json
+    event = fixture_data("PRIORITY", "history", 1)[0]
+    for color in ("grey", "white", "black"):
+        call(client, "POST", "/lists", dict(list_type=color, dimension="device",
+                                              value=event["device_id"], reason="验证优先级"))
+        result = ingest(client, dict(event, event_no="PRIORITY-" + color))
+        assert result["risk_score"] == {"grey": 30, "white": 0, "black": 100}[color]
+    with db.read_connection() as conn:
+        rows = db.query_all(conn, "SELECT list_basis FROM risk_event WHERE user_id=%s ORDER BY id",
+                            (result["buyer_id"],))
+        basis = [json.loads(row["list_basis"]) for row in rows]
+        assert [b["short_circuit"] for b in basis] == [None, "white", "black"]
+        assert all(len(basis[-1][color]) == 1 for color in ("grey", "white", "black"))
 
 
 def fixture_data(batch, scenario, history=0):

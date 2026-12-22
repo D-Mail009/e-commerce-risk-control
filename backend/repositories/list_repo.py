@@ -70,3 +70,11 @@ def find_active_entries_for_subjects(conn, subjects, now_utc):
 
 def list_entries_for_import_check(conn, keys):
     return {key: find_list_entry_for_update(conn, *key) for key in sorted(set(keys))}
+
+
+def lock_black_candidates(conn, subjects):
+    return query_all(conn, """SELECT l.id AS list_entry_id,l.dimension,l.value,l.list_type,l.reason,l.expire_at,
+        l.created_by,u.display_name AS created_by_name,l.created_at FROM list_entry l
+        LEFT JOIN users u ON u.id=l.created_by WHERE (l.dimension,l.value) IN %s
+        AND l.list_type='black' AND l.status='active' AND (l.expire_at IS NULL OR l.expire_at>UTC_TIMESTAMP(3))
+        ORDER BY l.id FOR UPDATE OF l""", (tuple(sorted(subjects)),))

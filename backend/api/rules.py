@@ -44,9 +44,10 @@ class ThresholdUpdateRequest(ChangeRequest):
 
 @router.get("/rules")
 def list_rules(keyword: str | None = Query(None, max_length=64), event_type: str | None = None,
-               enabled: int | None = None, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+               enabled: int | None = Query(None, ge=0, le=1), page: int = Query(1, ge=1),
+               page_size: int = Query(20, ge=1, le=100),
                current_user: CurrentUser = strategist, request_id: str = rid):
-    filters = dict(keyword=keyword, event_type=event_type, enabled=enabled)
+    filters = dict(keyword=keyword, event_type=event_type, enabled=None if enabled is None else bool(enabled))
     return ok(rule_service.list_rules(filters, page, page_size), request_id)
 
 

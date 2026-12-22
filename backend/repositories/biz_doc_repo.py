@@ -92,3 +92,8 @@ def update_after_sale_status(conn, after_sale_id, new_status):
     return execute(conn, """
         UPDATE after_sales SET status = %s, updated_at = UTC_TIMESTAMP(3) WHERE id = %s""",
         (new_status, after_sale_id))
+
+
+def cancel_reviewed_order(conn, order_id):
+    return execute(conn, """UPDATE orders SET status='cancelled_by_risk',updated_at=UTC_TIMESTAMP(3)
+        WHERE id=%s AND status='suspended' AND pay_status='unpaid' AND pre_risk_status='created'""", (order_id,))

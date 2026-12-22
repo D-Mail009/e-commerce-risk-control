@@ -2,7 +2,7 @@ import time
 from datetime import timedelta
 from ipaddress import IPv4Address
 
-from core.database import execute, execute_insert, query_one, set_session_max_execution_time
+from core.database import execute, execute_insert, query_all, query_one, set_session_max_execution_time
 from domain.ast_validator import FEATURE_DEFAULTS
 from repositories import subject_repo
 
@@ -143,3 +143,44 @@ def collect_features(conn, event: dict, deadline_mono: float) -> dict:
         SELECT COUNT(*) AS v FROM risk_event WHERE user_id=%s AND event_type='after_sale_apply'
         AND subject_amount>=1000 AND event_time>%s AND event_time<=%s""", buyer, t - timedelta(days=7), t)
     return features
+
+
+def list_events_by_case(conn, case_id):
+    return query_all(conn, """SELECT e.id AS event_id,e.event_no,e.event_type,e.event_time,e.device_id,d.device_no,
+        e.ip,e.biz_no,e.subject_amount,e.decision,e.current_decision,e.risk_score,e.risk_level,e.degraded,
+        e.fault_type,e.biz_status,e.biz_updated_at,e.judged_at,e.judge_ms,e.feature_snapshot,e.list_basis,
+        e.rule_version_ids,e.thresholds,COALESCE(o.status,p.status,a.status) AS doc_status,
+        COALESCE(o.amount,p.face_value,a.refund_amount) AS amount,o.pay_status,p.expire_at,parent.order_no
+        FROM risk_event e JOIN devices d ON d.id=e.device_id
+        LEFT JOIN orders o ON e.event_type IN ('order_create','order_pay') AND o.order_no=e.biz_no
+        LEFT JOIN coupon_records p ON e.event_type='coupon_receive' AND p.coupon_record_no=e.biz_no
+        LEFT JOIN after_sales a ON e.event_type='after_sale_apply' AND a.after_sale_no=e.biz_no
+        LEFT JOIN orders parent ON parent.id=a.order_id
+        WHERE e.case_id=%s ORDER BY e.event_time,e.id""", (case_id,))
+
+
+def case_hits(conn, case_id):
+    return query_all(conn, """SELECT h.event_id,h.rule_id,h.rule_code,h.rule_name,h.rule_version_id,
+        v.version,h.score,h.matched_groups FROM event_hits h JOIN risk_event e ON e.id=h.event_id
+        JOIN rule_version v ON v.id=h.rule_version_id WHERE e.case_id=%s ORDER BY h.id""", (case_id,))
+
+
+def lock_case_events(conn, case_id):
+    return query_all(conn, """SELECT id,event_no,event_type,user_id,device_id,ip,phone,address,event_time,
+        biz_no,biz_status FROM risk_event WHERE case_id=%s ORDER BY id FOR UPDATE""", (case_id,))
+
+
+def update_case_events(conn, case_id, passed):
+    execute(conn, """UPDATE risk_event SET current_decision=%s,biz_status=%s,biz_updated_at=UTC_TIMESTAMP(3)
+        WHERE case_id=%s""", ("pass" if passed else "reject", "released" if passed else "blocked", case_id))
+
+
+def other_restriction(conn, case_id, number, types):
+    return query_one(conn, """SELECT id FROM risk_event WHERE biz_no=%s AND event_type IN %s
+        AND (case_id IS NULL OR case_id<>%s) AND biz_status IN ('blocked','suspended') LIMIT 1 FOR UPDATE""",
+        (number, types, case_id))
+
+
+def login_for_update(conn, event_id):
+    return query_one(conn, """SELECT id,user_id,device_id,ip,event_time FROM risk_event
+        WHERE id=%s AND event_type='login' FOR UPDATE""", (event_id,))
